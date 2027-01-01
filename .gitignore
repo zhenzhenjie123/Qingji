@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+**/build/
+*.apk
+!dist/*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+*.log
+.publish-tools/
+ui-concepts/

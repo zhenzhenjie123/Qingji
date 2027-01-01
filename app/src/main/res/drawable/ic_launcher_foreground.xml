@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:rotation="-5"
+        android:pivotX="54"
+        android:pivotY="54">
+        <!-- Soft paper shadow beneath the journal -->
+        <path
+            android:fillColor="#5D2A1A"
+            android:fillAlpha="0.25"
+            android:pathData="M38,29 L80,29 A11,11 0 0,1 91,40 L91,78 A11,11 0 0,1 80,89 L38,89 A11,11 0 0,1 27,78 L27,40 A11,11 0 0,1 38,29 Z" />
+        <!-- Warm cream notebook cover -->
+        <path
+            android:fillColor="#FFF7E9"
+            android:pathData="M35,25 L78,25 A11,11 0 0,1 89,36 L89,75 A11,11 0 0,1 78,86 L35,86 A11,11 0 0,1 24,75 L24,36 A11,11 0 0,1 35,25 Z" />
+        <!-- Paper spine -->
+        <path
+            android:fillColor="#F0D6B6"
+            android:pathData="M35,25 L40,25 L40,86 L35,86 A11,11 0 0,1 24,75 L24,36 A11,11 0 0,1 35,25 Z" />
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M42,30 L42,81"
+            android:strokeColor="#8D6247"
+            android:strokeAlpha="0.22"
+            android:strokeLineCap="round"
+            android:strokeWidth="1.2" />
+        <!-- Honey-gold ribbon bookmark -->
+        <path
+            android:fillColor="#E9B872"
+            android:pathData="M65,25 L74,25 L74,46 L69.5,41.5 L65,46 Z" />
+        <!-- Hand-painted leaf sprig -->
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M47.5,72 C47,63 51,53 58,45"
+            android:strokeColor="#4F6947"
+            android:strokeLineCap="round"
+            android:strokeWidth="2.5" />
+        <path
+            android:fillColor="#4F6947"
+            android:pathData="M48,63 C38,63 33,56 34,49 C42,49 48,54 48,63 Z" />
+        <path
+            android:fillColor="#6D895C"
+            android:pathData="M52,57 C52,48 59,42 69,42 C69,51 62,58 52,58 Z" />
+        <!-- Tiny copper seal -->
+        <path
+            android:fillColor="#C87454"
+            android:pathData="M65.5,67 a2.7,2.7 0 1,0 5.4,0 a2.7,2.7 0 1,0 -5.4,0" />
+        <path
+            android:fillColor="#FFF7E9"
+            android:fillAlpha="0.9"
+            android:pathData="M66.8,65.4 a1.1,1.1 0 1,0 2.2,0 a1.1,1.1 0 1,0 -2.2,0" />
+    </group>
+</vector>

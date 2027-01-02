@@ -27,10 +27,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.qingji.data.appendDecimalToken
+import com.example.qingji.data.backspaceInput
 import com.example.qingji.data.FieldResult
 import com.example.qingji.data.QingjiRepository
 import com.example.qingji.data.WeightRecord
@@ -46,7 +51,9 @@ import com.example.qingji.ui.EditorTopBar
 import com.example.qingji.ui.EmptyState
 import com.example.qingji.ui.FormField
 import com.example.qingji.ui.LoadingState
+import com.example.qingji.ui.NumericInputDisplay
 import com.example.qingji.ui.PrimaryActionButton
+import com.example.qingji.ui.QingjiKeypad
 import com.example.qingji.ui.QingjiCard
 import com.example.qingji.ui.SecondaryActionButton
 import com.example.qingji.ui.SectionLabel
@@ -67,6 +74,8 @@ fun WeightEditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val now = remember { LocalTime.now() }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var loaded by remember { mutableStateOf(weightId == null) }
     var existing by remember { mutableStateOf<WeightRecord?>(null) }
@@ -80,6 +89,7 @@ fun WeightEditorScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    var noteFocused by remember { mutableStateOf(false) }
 
     val date = LocalDate.ofEpochDay(dateEpoch)
 
@@ -95,6 +105,28 @@ fun WeightEditorScreen(
             }
             loaded = true
         }
+    }
+    val showKeypad = !noteFocused
+
+    fun setWeightToken(token: String) {
+        weightText = appendDecimalToken(
+            current = weightText,
+            token = token,
+            maxIntegerDigits = 3,
+            maxDecimals = 2,
+            maxLength = 8
+        )
+        weightError = null
+    }
+
+    fun clearWeight() {
+        weightText = ""
+        weightError = null
+    }
+
+    fun backspaceWeight() {
+        weightText = backspaceInput(weightText)
+        weightError = null
     }
 
     fun save() {
@@ -212,29 +244,20 @@ fun WeightEditorScreen(
                 .padding(horizontal = 20.dp)
         ) {
             Spacer(Modifier.height(8.dp))
-            FormField(
-                value = weightText,
-                onValueChange = { raw ->
-                    if (raw.length <= 8) {
-                        weightText = raw
-                        weightError = null
-                    }
-                },
+            NumericInputDisplay(
                 label = "体重",
+                value = weightText,
                 placeholder = "例如 62.5",
+                activeLabel = "数字键盘",
+                hint = "支持 20–300 kg，最多两位小数",
                 error = weightError,
-                keyboardType = KeyboardType.Decimal,
-                imeAction = ImeAction.Next,
-                suffix = {
-                    Text("kg", style = MaterialTheme.typography.titleMedium, color = colors.subtle)
-                }
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "支持 20–300 kg，最多两位小数",
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.faint,
-                modifier = Modifier.padding(start = 4.dp)
+                active = showKeypad,
+                suffix = "kg",
+                onClick = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(18.dp))
             Row(
@@ -286,7 +309,10 @@ fun WeightEditorScreen(
                 imeAction = ImeAction.Done,
                 singleLine = false,
                 minLines = 2,
-                maxLines = 4
+                maxLines = 4,
+                modifier = Modifier.onFocusChanged { state ->
+                    noteFocused = state.isFocused
+                }
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -315,6 +341,16 @@ fun WeightEditorScreen(
                 )
             }
             Spacer(Modifier.height(32.dp))
+        }
+        if (showKeypad) {
+            QingjiKeypad(
+                value = weightText,
+                allowArithmetic = false,
+                onToken = { setWeightToken(it) },
+                onClear = { clearWeight() },
+                onBackspace = { backspaceWeight() },
+                onEquals = {}
+            )
         }
     }
 }

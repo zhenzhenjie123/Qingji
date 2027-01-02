@@ -28,13 +28,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
+import com.example.qingji.data.appendCalculatorToken
+import com.example.qingji.data.backspaceInput
 import com.example.qingji.data.EntryType
 import com.example.qingji.data.FieldResult
 import com.example.qingji.data.LedgerRecord
 import com.example.qingji.data.QingjiRepository
+import com.example.qingji.data.formatFen
+import com.example.qingji.data.parseAmountExpression
+import com.example.qingji.data.prettyAmountExpression
 import com.example.qingji.ui.AppDatePickerDialog
 import com.example.qingji.ui.CategoryPill
 import com.example.qingji.ui.DeleteConfirmDialog
@@ -43,7 +51,9 @@ import com.example.qingji.ui.EmptyState
 import com.example.qingji.ui.FormField
 import com.example.qingji.ui.LoadFailedState
 import com.example.qingji.ui.LoadingState
+import com.example.qingji.ui.NumericInputDisplay
 import com.example.qingji.ui.PrimaryActionButton
+import com.example.qingji.ui.QingjiKeypad
 import com.example.qingji.ui.QingjiCard
 import com.example.qingji.ui.Resource
 import com.example.qingji.ui.SecondaryActionButton
@@ -67,6 +77,8 @@ fun EntryEditorScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var loaded by remember { mutableStateOf(entryId == null) }
     var existing by remember { mutableStateOf<LedgerRecord?>(null) }
@@ -81,6 +93,7 @@ fun EntryEditorScreen(
     var busy by remember { mutableStateOf(false) }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var noteFocused by remember { mutableStateOf(false) }
 
     val type = runCatching { EntryType.valueOf(typeText) }.getOrDefault(EntryType.EXPENSE)
     val date = LocalDate.ofEpochDay(dateEpoch)
@@ -112,26 +125,63 @@ fun EntryEditorScreen(
             categoryId = categories.firstOrNull()?.id
         }
     }
+    val showKeypad = !noteFocused
+    val amountResult = remember(amountText) { parseAmountExpression(amountText) }
+    val hasExpression = amountText.any { it == '+' || it == '-' || it == '*' || it == '/' }
+    val amountPreview = (amountResult as? FieldResult.Valid)?.takeIf { hasExpression }?.let {
+        "= ${formatFen(it.value)}"
+    }
+    val amountHint = when {
+        amountText.isEmpty() -> "支持 + − × ÷，例如 35.5+12.8×2"
+        amountText.last() == '+' || amountText.last() == '-' ||
+            amountText.last() == '*' || amountText.last() == '/' -> "接着输入下一笔金额"
+        else -> "支持 + − × ÷，多笔支出一起算"
+    }
+
+    fun setAmountToken(token: String) {
+        amountText = appendCalculatorToken(amountText, token)
+        amountError = null
+    }
+
+    fun clearAmount() {
+        amountText = ""
+        amountError = null
+    }
+
+    fun backspaceAmount() {
+        amountText = backspaceInput(amountText)
+        amountError = null
+    }
+
+    fun evaluateAmount() {
+        when (val result = parseAmountExpression(amountText)) {
+            is FieldResult.Valid -> {
+                amountText = formatAmountInput(result.value)
+                amountError = null
+            }
+            is FieldResult.Invalid -> amountError = result.message
+        }
+    }
 
     fun save() {
         if (busy) return
-        val amount = parseAmountOrNull(amountText)
+        val amount = parseAmountExpression(amountText)
         amountError = when (amount) {
-            null -> "请输入正确的金额"
-            else -> null
+            is FieldResult.Valid -> null
+            is FieldResult.Invalid -> amount.message
         }
         val chosenCategory = categoryId
         categoryError = if (categories.none { it.id == chosenCategory }) "请选择一个分类" else null
         noteError = if (note.trim().length > 100) "备注最多 100 字" else null
         if (amountError != null || categoryError != null || noteError != null) return
-        if (amount == null || chosenCategory == null) return
+        if (amount !is FieldResult.Valid || chosenCategory == null) return
 
         busy = true
         scope.launch {
             val result = repository.saveEntry(
                 id = entryId,
                 type = type,
-                amountFen = amount,
+                amountFen = amount.value,
                 categoryId = chosenCategory,
                 note = note,
                 date = date
@@ -232,22 +282,21 @@ fun EntryEditorScreen(
                 selectedContentColor = if (type == EntryType.EXPENSE && !colors.isDark) Color.White else colors.onPrimary
             )
             Spacer(Modifier.height(18.dp))
-            FormField(
-                value = amountText,
-                onValueChange = { raw ->
-                    if (raw.length <= 12) {
-                        amountText = raw
-                        amountError = null
-                    }
-                },
+            NumericInputDisplay(
                 label = "金额",
+                value = prettyAmountExpression(amountText),
                 placeholder = "0.00",
+                activeLabel = "手帐键盘",
+                hint = amountHint,
                 error = amountError,
-                keyboardType = KeyboardType.Decimal,
-                imeAction = ImeAction.Next,
-                prefix = {
-                    Text("¥", style = MaterialTheme.typography.titleMedium, color = colors.subtle)
-                }
+                previewText = amountPreview,
+                active = showKeypad,
+                prefix = "¥",
+                onClick = {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                },
+                modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
             QingjiCard(
@@ -332,7 +381,10 @@ fun EntryEditorScreen(
                 imeAction = ImeAction.Done,
                 singleLine = false,
                 minLines = 2,
-                maxLines = 4
+                maxLines = 4,
+                modifier = Modifier.onFocusChanged { state ->
+                    noteFocused = state.isFocused
+                }
             )
             Spacer(Modifier.height(8.dp))
             Text(
@@ -362,13 +414,16 @@ fun EntryEditorScreen(
             }
             Spacer(Modifier.height(32.dp))
         }
-    }
-}
-
-private fun parseAmountOrNull(raw: String): Long? {
-    return when (val result = com.example.qingji.data.parseAmountFen(raw)) {
-        is FieldResult.Valid -> result.value
-        is FieldResult.Invalid -> null
+        if (showKeypad) {
+            QingjiKeypad(
+                value = amountText,
+                allowArithmetic = true,
+                onToken = { setAmountToken(it) },
+                onClear = { clearAmount() },
+                onBackspace = { backspaceAmount() },
+                onEquals = { evaluateAmount() }
+            )
+        }
     }
 }
 
